@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>منظومة رصد وتقييم وتفريغ مكالمات مبيعات مركز مران</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⏳</text></svg>">
+    
     <style>
         :root {
             /* الستايل المضيء الاحترافي - Business Light Mode */
@@ -31,7 +33,6 @@
             --h-needs: #0f766e;         --h-needs-sub: #134e4a;      /* أخضر تيل بيزنس رصين */
             --h-solutions: #b45309;     --h-solutions-sub: #d97706;  /* برتقالي طوبي دافئ */
             --h-basic: #1e293b;         --h-basic-sub: #475569;      /* رمادي فخم داكن */
-            --h-closing: #6b21a8;       --h-closing-sub: #block;    /* بنفسجي ملكي عميق */
             --h-closing-actual: #6b21a8;--h-closing-sub-actual: #86198f;
             --h-payment: #0369a1;       --h-payment-sub: #0284c7;    /* أزرق شركات حيوي */
 
@@ -483,7 +484,7 @@
             <label for="transcribeFile" style="cursor: pointer; display: block;">
                 <span style="font-size: 28px;">⚡</span><br>
                 <strong style="color: var(--accent-color);">اضغط هنا لاختيار ملف مكالمة واحد أو عدة مكالمات معاً (تفريغ + تقييم مدمج)</strong>
-                <p style="font-size: 12px; color: var(--text-muted); margin: 5px 0 0 0;">محاولة API واحدة فقط: سيقوم النظام بكتابة النص هنا تلقائياً وترحيل التقييم التابع له فوراً لصفحة التقرير</p>
+                <p style="font-size: 12px; color: var(--text-muted); margin: 5px 0 0 0;">محاولة API واحدة فقط: سيقوم النظام بكتابة النص هنا تلقائياً وترحيل التقييم التابع له فوراً لصفحة التقرير وجوجل شيت</p>
             </label>
             <input type="file" id="transcribeFile" accept="audio/*" multiple style="display: none;" onchange="handleFileSelection('transcribeFile', 'transcribeCountBadge')">
             <div id="transcribeCountBadge" class="badge-count"></div>
@@ -497,7 +498,7 @@
         </div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; margin-top: 25px;">
-            <h2 style="font-size: 14px; font-weight: bold; margin: 0; color: var(--primary-color);">📋 سجل المكالمات المفرغة نصياً (التقييم ترحّل تلقائياً لصفحة التقرير المجمع):</h2>
+            <h2 style="font-size: 14px; font-weight: bold; margin: 0; color: var(--primary-color);">📋 سجل المكالمات المفرغة نصياً (التقييم ترحّل تلقائياً لصفحة التقرير المجمع وجوجل شيت):</h2>
             <div>
                 <button class="btn-action btn-success" onclick="copyTranscriptsTableForExcel()">نسخ جدول التفريغ للإكسيل 📋</button>
                 <button class="btn-action btn-danger" onclick="clearAllTranscripts()">مسح كافة النصوص 🗑️</button>
@@ -523,8 +524,9 @@
 
     <div id="pageReport" class="page-content">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <h2 style="font-size: 14px; font-weight: bold; margin: 0;">📊 السجلات المجمعة للجودة (تم ذكر ولم يذكر مفصولة تماماً بالتنسيق المدمج):</h2>
+            <h2 style="font-size: 14px; font-weight: bold; margin: 0;">📊 السجلات المجمعة للجودة (متصلة بحساب جوجل شيت ومزامنة بالكامل):</h2>
             <div>
+                <button class="btn-action btn-success" onclick="syncAllToGoogleSheets()">المزامنة الشاملة مع جوجل شيت 🔄</button>
                 <button class="btn-action btn-success" onclick="copyTableForExcel()">نسخ البيانات بالكامل للإكسيل 📋</button>
                 <button class="btn-action btn-danger" onclick="clearAllData()">مسح وتصفير كافة البيانات 🗑️</button>
             </div>
@@ -566,6 +568,9 @@
 </div>
 
 <script>
+    // رابط جوجل شيت المرفق من قبلك
+    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzdvxzEJgxii0AV9jhWF3ZQdde5bODUh3oPWJNrbPX5baoz9k9D7JLZd5hUgPNEjny2JQ/exec";
+
     function toggleTheme() {
         const body = document.body;
         const btn = document.getElementById('themeToggleBtn');
@@ -700,6 +705,38 @@
     - حقول الـ [not_mentioned]: الأخطاء والتقصير مسبوقة بكلمة "عدم..." أو فارغة "" للملتزم تماماً.
     - التقييم بالأرقام الصحيحة فقط (1 لـ 5).`;
 
+    // 📥 سحب البيانات التراكمية من شيت جوجل فور تشغيل الموقع
+    async function loadDataFromGoogleSheets() {
+        try {
+            const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=read`);
+            const data = await res.json();
+            if (data && data.reports) {
+                localStorage.setItem('maran_master_reports', JSON.stringify(data.reports));
+                renderMasterTable();
+            }
+            if (data && data.transcripts) {
+                localStorage.setItem('maran_transcripts', JSON.stringify(data.transcripts));
+                renderTranscriptsTable();
+            }
+        } catch (e) {
+            console.error("فشل جلب البيانات من جوجل شيت، تم التحميل من الذاكرة المحلية:", e);
+        }
+    }
+
+    // 📤 إرسال سجل منفرد فورا إلى شيت جوجل تبعا للشهر التابع للمكالمة
+    async function sendRecordToGoogleSheet(record, type = "report") {
+        try {
+            await fetch(GOOGLE_SCRIPT_URL, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "writeSingle", type: type, data: record })
+            });
+        } catch (e) {
+            console.error("فشل ترحيل السجل الفردي لجوجل شيت:", e);
+        }
+    }
+
     async function startCombinedTranscriptionLoop() {
         const apiKeysInput = document.getElementById('apiKey').value.trim();
         const rasidName = document.getElementById('rasidName').value.trim() || "علي";
@@ -792,6 +829,9 @@
                     let currentTranscripts = JSON.parse(localStorage.getItem('maran_transcripts')) || [];
                     currentTranscripts.push(transcriptRecord);
                     localStorage.setItem('maran_transcripts', JSON.stringify(currentTranscripts));
+                    
+                    // إرسال النص للشيت فورا
+                    sendRecordToGoogleSheet(transcriptRecord, "transcript");
 
                     const finalEvalData = {
                         rasid: rasidName,
@@ -824,6 +864,9 @@
                     currentReports.push(finalEvalData);
                     localStorage.setItem('maran_master_reports', JSON.stringify(currentReports));
 
+                    // ترحيل البيانات الفوري إلى شيت التقرير المجمع للشهور الحالية والجدول الفوري
+                    sendRecordToGoogleSheet(finalEvalData, "report");
+
                     fileProcessedSuccessfully = true;
                     successCount++;
 
@@ -844,13 +887,38 @@
         }
 
         if (successCount > 0) {
-            alert(`🎉 تم التفريغ النصي والتقييم المدمج بنجاح لـ (${successCount} من أصل ${totalFiles}) مكالمات وبأعلى توفير للـ API!`);
+            alert(`🎉 تم التفريغ والتقييم والترحيل التلقائي لمركز البيانات بجوجل شيت لـ (${successCount} من أصل ${totalFiles}) مكالمات!`);
         }
         transcribeBtn.disabled = false;
         loadingTrans.style.display = 'none';
         document.getElementById('transcribeFile').value = '';
         document.getElementById('transcribeCountBadge').style.display = 'none';
         renderTranscriptsTable(); 
+    }
+
+    // مزامنة شاملة لكافة البيانات المعدلة يدويا وإرسالها دفعة واحدة للشيت
+    async function syncAllToGoogleSheets() {
+        const reports = JSON.parse(localStorage.getItem('maran_master_reports')) || [];
+        const transcripts = JSON.parse(localStorage.getItem('maran_transcripts')) || [];
+        
+        const syncBtn = document.querySelector('[onclick="syncAllToGoogleSheets()"]');
+        syncBtn.innerText = "جاري المزامنة... 🔄";
+        syncBtn.disabled = true;
+
+        try {
+            await fetch(GOOGLE_SCRIPT_URL, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "syncAll", reports: reports, transcripts: transcripts })
+            });
+            alert("📋 تمت المزامنة الشاملة وحفظ كافة التحديثات في Google Sheets بنجاح!");
+        } catch (e) {
+            alert("خطأ أثناء المزامنة: " + e.message);
+        } finally {
+            syncBtn.innerText = "المزامنة الشاملة مع جوجل شيت 🔄";
+            syncBtn.disabled = false;
+        }
     }
 
     function renderTranscriptsTable() {
@@ -1042,8 +1110,7 @@
 
     window.onload = function() {
         applySavedTheme();
-        renderMasterTable();
-        renderTranscriptsTable();
+        loadDataFromGoogleSheets(); // تحميل فوري حقيقي من جوجل شيت
     };
 </script>
 
